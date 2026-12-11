@@ -140,9 +140,13 @@ markmap:
   const templateSelect = document.getElementById('template-select');
   const btnImport = document.getElementById('btn-import');
   const fileInput = document.getElementById('file-input');
+  const btnSave = document.getElementById('btn-save');
+  const btnSaveAs = document.getElementById('btn-save-as');
+  const btnExportAll = document.getElementById('btn-export-all');
   const btnExportHtml = document.getElementById('btn-export-html');
-  const btnExportMd = document.getElementById('btn-export-md');
   const btnExportSvg = document.getElementById('btn-export-svg');
+  const saveStatusEl = document.getElementById('save-status');
+  const autosaveStatusEl = document.getElementById('autosave-status');
   const btnHelp = document.getElementById('btn-help');
   const modeBtns = document.querySelectorAll('[data-view-mode]');
   const editorPane = document.getElementById('editor-pane');
@@ -164,10 +168,16 @@ markmap:
   let theme = loadTheme();
   studioShell.setAttribute('data-theme', theme);
 
-  // Undo / Redo stacks per document
+  // Undo / Redo stacks & file handles per document
   const historyMap = new Map();
+  const fileHandleMap = new Map();
   let debounceTimer = null;
   let toastTimer = null;
+
+  function formatTimeHHMM(ts) {
+    const d = new Date(ts || Date.now());
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
 
   function showToast(message) {
     toastEl.textContent = message;
@@ -183,7 +193,12 @@ markmap:
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((d) => ({
+            ...d,
+            lastSavedContent: typeof d.lastSavedContent === 'string' ? d.lastSavedContent : d.content,
+          }));
+        }
       }
     } catch (_) {}
     return [
@@ -191,9 +206,45 @@ markmap:
         id: 'doc_demo',
         title: 'Documentation Produit & Recherche',
         content: TEMPLATES.demo,
+        lastSavedContent: TEMPLATES.demo,
         updatedAt: Date.now(),
       },
     ];
+  }
+
+  function isDocDirty(doc) {
+    return doc.content !== doc.lastSavedContent;
+  }
+
+  function updateSaveStatusUI() {
+    const doc = getActiveDoc();
+    if (!doc || !saveStatusEl) return;
+    const dirty = isDocDirty(doc);
+    const hasFile = fileHandleMap.has(doc.id);
+    const labelName = doc.fileName || '';
+
+    btnSave.classList.toggle('is-dirty', dirty);
+    saveStatusEl.classList.toggle('is-dirty', dirty);
+    saveStatusEl.classList.toggle('is-saved', !dirty);
+
+    if (dirty) {
+      saveStatusEl.textContent = labelName ? `● Modifié · ${labelName}` : '● Non enregistré';
+      saveStatusEl.title = 'Modifications non encore enregistrées dans un fichier (.md)';
+      document.title = `● ${doc.title} — RechDoc`;
+    } else {
+      const savedAt = doc.savedAt ? ` (${formatTimeHHMM(doc.savedAt)})` : '';
+      saveStatusEl.textContent = labelName
+        ? `✓ Enregistré · ${labelName}${savedAt}`
+        : `✓ Enregistré${savedAt}`;
+      saveStatusEl.title = hasFile
+        ? `Synchronisé avec le fichier local ${labelName}`
+        : 'Aucune modification en attente';
+      document.title = `${doc.title} — RechDoc`;
+    }
+
+    if (autosaveStatusEl) {
+      autosaveStatusEl.textContent = `Brouillon navigateur enregistré à ${formatTimeHHMM(doc.updatedAt)} · Glisser-déposer .md/.html/.json`;
+    }
   }
 
   function saveDocuments() {
@@ -263,7 +314,9 @@ markmap:
     for (const doc of docs) {
       const opt = document.createElement('option');
       opt.value = doc.id;
-      opt.textContent = doc.title;
+      const dirtyPrefix = isDocDirty(doc) ? '● ' : '';
+      const fileSuffix = doc.fileName ? ` (${doc.fileName})` : '';
+      opt.textContent = `${dirtyPrefix}${doc.title}${fileSuffix}`;
       if (doc.id === activeDocId) opt.selected = true;
       docSelect.appendChild(opt);
     }
@@ -378,6 +431,7 @@ markmap:
     saveDocuments();
     renderDocSelect();
     updateEditorStats(content);
+    updateSaveStatusUI();
 
     if (pushToHistory) {
       pushHistory(doc.id, content);
@@ -404,6 +458,7 @@ markmap:
     renderDocSelect();
     getHistory(doc.id);
     updateUndoRedoButtons();
+    updateSaveStatusUI();
     viewer.setMarkdown(doc.content, { fit, resetFold: true });
   }
 
@@ -413,6 +468,7 @@ markmap:
   renderDocSelect();
   getHistory(activeDocId);
   updateUndoRedoButtons();
+  updateSaveStatusUI();
 
   // Editor input & smart keyboard helpers
   editor.addEventListener('input', () => {
@@ -469,6 +525,11 @@ markmap:
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
       e.preventDefault();
       redo();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      saveCurrentDocument({ saveAs: e.shiftKey });
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
@@ -547,10 +608,12 @@ markmap:
 
   btnNewDoc.addEventListener('click', () => {
     const id = `doc_${Date.now()}`;
+    const initial = `# Nouvelle carte mentale\n\n## Branche 1\n- Idée A\n- Idée B\n\n## Branche 2\n- Idée C\n`;
     const newDoc = {
       id,
       title: 'Nouvelle carte mentale',
-      content: `# Nouvelle carte mentale\n\n## Branche 1\n- Idée A\n- Idée B\n\n## Branche 2\n- Idée C\n`,
+      content: initial,
+      lastSavedContent: '',
       updatedAt: Date.now(),
     };
     docs.unshift(newDoc);
@@ -565,6 +628,7 @@ markmap:
     if (!window.confirm(`Supprimer la carte « ${doc.title} » ?`)) return;
     docs = docs.filter((d) => d.id !== doc.id);
     historyMap.delete(doc.id);
+    fileHandleMap.delete(doc.id);
     switchDocument(docs[0].id, { fit: true });
     showToast('Carte supprimée');
   });
@@ -579,6 +643,7 @@ markmap:
       id,
       title: deriveTitle(content),
       content,
+      lastSavedContent: content,
       updatedAt: Date.now(),
     });
     switchDocument(id, { fit: true });
@@ -617,36 +682,107 @@ markmap:
     resizer.classList.remove('is-dragging');
   });
 
-  // Import (.md or exported standalone .html)
-  function handleImportedFile(file) {
+  // Import / Open (.md, exported standalone .html, or .json workspace backup)
+  function handleImportedText(filename, text, fileHandle = null) {
+    if (/\.json$/i.test(filename)) {
+      try {
+        const payload = JSON.parse(text);
+        if (!payload || !Array.isArray(payload.documents) || payload.documents.length === 0) {
+          showToast('Fichier JSON non reconnu comme sauvegarde RechDoc.');
+          return;
+        }
+        const restored = payload.documents
+          .filter((d) => d && typeof d.content === 'string')
+          .map((d, idx) => ({
+            id: `doc_${Date.now()}_${idx}`,
+            title: deriveTitle(d.content),
+            content: d.content,
+            lastSavedContent: d.content,
+            fileName: d.fileName || undefined,
+            updatedAt: d.updatedAt || Date.now(),
+          }));
+        if (!restored.length) {
+          showToast('Aucune carte valide dans cette sauvegarde.');
+          return;
+        }
+        docs = [...restored, ...docs];
+        switchDocument(restored[0].id, { fit: true });
+        showToast(`${restored.length} carte(s) restaurée(s) depuis ${filename}`);
+        return;
+      } catch (_) {
+        showToast('Erreur de lecture du fichier JSON.');
+        return;
+      }
+    }
+
+    let mdContent = text;
+    if (/\.html?$/i.test(filename)) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = text;
+      const sourceScript = tmp.querySelector('#rechdoc-source');
+      if (!sourceScript) {
+        showToast('Ce fichier HTML ne contient pas de source Markmap RechDoc.');
+        return;
+      }
+      mdContent = sourceScript.textContent || '';
+    }
+
+    const id = `doc_${Date.now()}`;
+    const isMarkdownFile = /\.(md|markdown|txt)$/i.test(filename);
+    docs.unshift({
+      id,
+      title: deriveTitle(mdContent),
+      content: mdContent,
+      lastSavedContent: mdContent,
+      fileName: isMarkdownFile ? filename : undefined,
+      savedAt: isMarkdownFile ? Date.now() : undefined,
+      updatedAt: Date.now(),
+    });
+    if (fileHandle && isMarkdownFile) {
+      fileHandleMap.set(id, fileHandle);
+    }
+    switchDocument(id, { fit: true });
+    showToast(`Ouvert : ${filename}`);
+  }
+
+  function handleImportedFile(file, fileHandle = null) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      let text = String(reader.result || '');
-      if (/\.html?$/i.test(file.name)) {
-        const tmp = document.createElement('div');
-        tmp.innerHTML = text;
-        const sourceScript = tmp.querySelector('#rechdoc-source');
-        if (!sourceScript) {
-          showToast('Ce fichier HTML ne contient pas de source Markmap RechDoc.');
-          return;
-        }
-        text = sourceScript.textContent || '';
-      }
-      const id = `doc_${Date.now()}`;
-      docs.unshift({
-        id,
-        title: deriveTitle(text),
-        content: text,
-        updatedAt: Date.now(),
-      });
-      switchDocument(id, { fit: true });
-      showToast(`Importé : ${file.name}`);
+      handleImportedText(file.name, String(reader.result || ''), fileHandle);
     };
     reader.readAsText(file, 'utf-8');
   }
 
-  btnImport.addEventListener('click', () => fileInput.click());
+  async function openFileWithPicker() {
+    if (typeof window.showOpenFilePicker === 'function') {
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          multiple: false,
+          types: [
+            {
+              description: 'Cartes mentales RechDoc / Markmap',
+              accept: {
+                'text/markdown': ['.md', '.markdown', '.txt'],
+                'text/html': ['.html', '.htm'],
+                'application/json': ['.json'],
+              },
+            },
+          ],
+        });
+        if (!handle) return;
+        const file = await handle.getFile();
+        handleImportedFile(file, handle);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        // Fallback to classic file input if File System Access API is blocked (e.g. file://)
+      }
+    }
+    fileInput.click();
+  }
+
+  btnImport.addEventListener('click', openFileWithPicker);
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0];
     if (file) handleImportedFile(file);
@@ -703,6 +839,102 @@ markmap:
     );
   }
 
+  async function writeToFileHandle(handle, content) {
+    if (typeof handle.queryPermission === 'function') {
+      const perm = await handle.queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted' && typeof handle.requestPermission === 'function') {
+        const req = await handle.requestPermission({ mode: 'readwrite' });
+        if (req !== 'granted') {
+          throw new Error('Permission refusée pour écrire le fichier.');
+        }
+      }
+    }
+    const writable = await handle.createWritable();
+    await writable.write(content);
+    await writable.close();
+  }
+
+  async function saveCurrentDocument({ saveAs = false } = {}) {
+    const doc = getActiveDoc();
+    const content = editor.value;
+    const existingHandle = fileHandleMap.get(doc.id);
+
+    if (!saveAs && existingHandle) {
+      try {
+        await writeToFileHandle(existingHandle, content);
+        doc.lastSavedContent = content;
+        doc.fileName = existingHandle.name;
+        doc.savedAt = Date.now();
+        saveDocuments();
+        renderDocSelect();
+        updateSaveStatusUI();
+        showToast(`Sauvegardé dans ${existingHandle.name}`);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        // Fall through to Save As / download fallback if handle is no longer writable
+      }
+    }
+
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        const suggestedName = doc.fileName || `${getSlug()}.md`;
+        const handle = await window.showSaveFilePicker({
+          suggestedName,
+          types: [
+            {
+              description: 'Markdown Markmap (.md)',
+              accept: { 'text/markdown': ['.md', '.markdown'] },
+            },
+          ],
+        });
+        await writeToFileHandle(handle, content);
+        fileHandleMap.set(doc.id, handle);
+        doc.fileName = handle.name;
+        doc.lastSavedContent = content;
+        doc.savedAt = Date.now();
+        saveDocuments();
+        renderDocSelect();
+        updateSaveStatusUI();
+        showToast(`Sauvegardé dans ${handle.name}`);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        // Fallback to direct download if showSaveFilePicker is restricted (e.g. file://)
+      }
+    }
+
+    const filename = doc.fileName || `${getSlug()}.md`;
+    downloadFile(filename, content, 'text/markdown;charset=utf-8');
+    doc.fileName = filename;
+    doc.lastSavedContent = content;
+    doc.savedAt = Date.now();
+    saveDocuments();
+    renderDocSelect();
+    updateSaveStatusUI();
+    showToast(`Sauvegardé (téléchargé) : ${filename}`);
+  }
+
+  btnSave.addEventListener('click', () => saveCurrentDocument({ saveAs: false }));
+  btnSaveAs.addEventListener('click', () => saveCurrentDocument({ saveAs: true }));
+
+  btnExportAll.addEventListener('click', () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const backup = {
+      rechdocWorkspace: true,
+      exportedAt: new Date().toISOString(),
+      documents: docs.map((d) => ({
+        title: d.title,
+        content: d.content,
+        fileName: d.fileName || null,
+        updatedAt: d.updatedAt,
+      })),
+    };
+    const filename = `rechdoc-sauvegarde-${today}.json`;
+    downloadFile(filename, JSON.stringify(backup, null, 2), 'application/json;charset=utf-8');
+    showToast(`Sauvegarde complète exportée (${docs.length} carte(s))`);
+  });
+
   btnExportHtml.addEventListener('click', () => {
     const html = exporter.generateStandaloneHtml(editor.value, {
       theme,
@@ -714,17 +946,19 @@ markmap:
     showToast(`HTML autonome exporté : ${filename}`);
   });
 
-  btnExportMd.addEventListener('click', () => {
-    const filename = `${getSlug()}.md`;
-    downloadFile(filename, editor.value, 'text/markdown;charset=utf-8');
-    showToast(`Markdown exporté : ${filename}`);
-  });
-
   btnExportSvg.addEventListener('click', () => {
     const svg = viewer.renderer.exportSvgString(theme);
     const filename = `${getSlug()}.svg`;
     downloadFile(filename, svg, 'image/svg+xml;charset=utf-8');
     showToast(`SVG exporté : ${filename}`);
+  });
+
+  window.addEventListener('beforeunload', (e) => {
+    const doc = getActiveDoc();
+    if (doc && fileHandleMap.has(doc.id) && isDocDirty(doc)) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
   });
 
   // Help modal
@@ -734,9 +968,12 @@ markmap:
     if (e.target === helpModal) helpModal.classList.add('hidden');
   });
 
-  // Global search shortcut `/` or Ctrl/Cmd+F outside textarea
+  // Global shortcuts: Ctrl/Cmd+S, Ctrl/Cmd+F, `/`
   window.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      saveCurrentDocument({ saveAs: e.shiftKey });
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       viewer.focusSearch();
     } else if (

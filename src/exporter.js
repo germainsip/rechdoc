@@ -124,6 +124,7 @@ window.RechDoc.viewerUi = (${factories.viewerUi.toString()})();
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="generator" content="RechDoc" />
   <title>${safeTitle}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='32' y2='32' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%232563eb'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M10.5 15C13.8 15 13.8 10.5 16.8 10.5' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M10.5 17C14.5 17 15 22.5 19.2 22.5' stroke='%23fff' stroke-opacity='.88' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='16' r='3.2' fill='%23fff'/%3E%3Ccircle cx='21' cy='10.5' r='4.2' fill='%23fff' fill-opacity='.16' stroke='%23fff' stroke-width='2.1'/%3E%3Ccircle cx='21' cy='10.5' r='1.9' fill='%23fbbf24'/%3E%3Cpath d='M24 13.5L26.8 16.3' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='21.5' cy='22.5' r='2.7' fill='%2334d399' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E" />
   <style>
     html, body, #app {
       margin: 0;

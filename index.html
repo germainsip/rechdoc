@@ -4,13 +4,31 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RechDoc — Éditeur & Générateur de Cartes Mentales Autonomes</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="stylesheet" href="styles/app.css" />
 </head>
 <body>
   <div id="studio-shell" class="studio-shell" data-theme="light">
     <header class="studio-header">
       <div class="studio-brand">
-        <span class="studio-logo" aria-hidden="true">RD</span>
+        <span class="studio-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <defs>
+              <linearGradient id="rechdoc-logo-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2563eb"/>
+                <stop offset="100%" stop-color="#7c3aed"/>
+              </linearGradient>
+            </defs>
+            <rect width="32" height="32" rx="8" fill="url(#rechdoc-logo-grad)"/>
+            <path d="M 10.5 15 C 13.8 15, 13.8 10.5, 16.8 10.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+            <path d="M 10.5 17 C 14.5 17, 15 22.5, 19.2 22.5" stroke="rgba(255,255,255,0.88)" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="8" cy="16" r="3.2" fill="#ffffff"/>
+            <circle cx="21" cy="10.5" r="4.2" fill="rgba(255,255,255,0.16)" stroke="#ffffff" stroke-width="2.1"/>
+            <circle cx="21" cy="10.5" r="1.9" fill="#fbbf24"/>
+            <path d="M 24 13.5 L 26.8 16.3" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="21.5" cy="22.5" r="2.7" fill="#34d399" stroke="#ffffff" stroke-width="1.2"/>
+          </svg>
+        </span>
         <div class="studio-title-group">
           <span class="studio-app-name">RechDoc</span>
           <select id="doc-select" class="studio-doc-select" aria-label="Document actif"></select>
@@ -32,13 +50,16 @@
           <button type="button" class="studio-btn" data-view-mode="editor">Éditeur seul</button>
         </div>
 
-        <input type="file" id="file-input" accept=".md,.markdown,.txt,.html,.htm" hidden />
-        <button type="button" id="btn-import" class="studio-btn" title="Importer un fichier .md ou .html autonome">Importer</button>
-        <button type="button" id="btn-export-md" class="studio-btn" title="Télécharger en Markdown (.md)">.md</button>
+        <input type="file" id="file-input" accept=".md,.markdown,.txt,.html,.htm,.json" hidden />
+        <button type="button" id="btn-import" class="studio-btn" title="Ouvrir un fichier .md, .html autonome ou sauvegarde .json">Ouvrir</button>
+        <button type="button" id="btn-save" class="studio-btn studio-btn-save" title="Sauvegarder le fichier Markdown (Ctrl/Cmd+S)">Sauvegarder</button>
+        <button type="button" id="btn-save-as" class="studio-btn" title="Enregistrer sous un nouveau fichier .md (Ctrl/Cmd+Shift+S)">Enregistrer sous</button>
+        <button type="button" id="btn-export-all" class="studio-btn" title="Sauvegarder toutes vos cartes mentales (.json)">Tout sauver</button>
         <button type="button" id="btn-export-svg" class="studio-btn" title="Télécharger en SVG (.svg)">.svg</button>
         <button type="button" id="btn-export-html" class="studio-btn studio-btn-primary" title="Générer un fichier HTML autonome lisible hors-ligne avec recherche">
           Exporter HTML autonome
         </button>
+        <span id="save-status" class="save-status" aria-live="polite"></span>
         <button type="button" id="btn-help" class="studio-btn" title="Aide syntaxe Markmap & raccourcis">?</button>
       </div>
     </header>
@@ -57,7 +78,7 @@
         <textarea id="markdown-editor" class="editor-textarea" spellcheck="false" aria-label="Code Markdown de la carte mentale"></textarea>
         <div class="editor-footer">
           <span id="editor-stats">0 lignes</span>
-          <span>Double-clic sur un nœud pour éditer · Glisser-déposer .md/.html</span>
+          <span id="autosave-status">Brouillon navigateur enregistré · Glisser-déposer .md/.html/.json</span>
         </div>
       </section>
 
@@ -92,6 +113,8 @@ markmap:
           <tr><th>Contexte</th><th>Raccourci</th><th>Action</th></tr>
         </thead>
         <tbody>
+          <tr><td>Global</td><td><code>Ctrl/Cmd + S</code></td><td>Sauvegarder la carte (.md)</td></tr>
+          <tr><td>Global</td><td><code>Ctrl/Cmd + Shift + S</code></td><td>Enregistrer sous…</td></tr>
           <tr><td>Global</td><td><code>Ctrl/Cmd + F</code> ou <code>/</code></td><td>Rechercher dans toute la carte</td></tr>
           <tr><td>Recherche</td><td><code>Entrée</code> / <code>Shift + Entrée</code></td><td>Résultat suivant / précédent</td></tr>
           <tr><td>Carte</td><td><code>Double-clic</code> ou <code>F2</code></td><td>Modifier le texte du nœud</td></tr>
