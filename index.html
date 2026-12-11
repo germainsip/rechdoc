@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RechDoc — Éditeur & Générateur de Cartes Mentales Autonomes</title>
+  <link rel="stylesheet" href="styles/app.css" />
+</head>
+<body>
+  <div id="studio-shell" class="studio-shell" data-theme="light">
+    <header class="studio-header">
+      <div class="studio-brand">
+        <span class="studio-logo" aria-hidden="true">RD</span>
+        <div class="studio-title-group">
+          <span class="studio-app-name">RechDoc</span>
+          <select id="doc-select" class="studio-doc-select" aria-label="Document actif"></select>
+          <button type="button" id="btn-new-doc" class="studio-btn" title="Créer une nouvelle carte mentale">+ Nouveau</button>
+          <button type="button" id="btn-delete-doc" class="studio-btn" title="Supprimer la carte active">Suppr.</button>
+          <select id="template-select" class="studio-doc-select" aria-label="Charger un modèle">
+            <option value="">Modèles...</option>
+            <option value="demo">Documentation & Recherche</option>
+            <option value="projet">Lancement Projet</option>
+            <option value="architecture">Architecture Logicielle</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="studio-header-actions">
+        <div class="studio-btn-group" role="group" aria-label="Mode d'affichage">
+          <button type="button" class="studio-btn is-active" data-view-mode="split">Éditeur + Carte</button>
+          <button type="button" class="studio-btn" data-view-mode="map">Carte seule</button>
+          <button type="button" class="studio-btn" data-view-mode="editor">Éditeur seul</button>
+        </div>
+
+        <input type="file" id="file-input" accept=".md,.markdown,.txt,.html,.htm" hidden />
+        <button type="button" id="btn-import" class="studio-btn" title="Importer un fichier .md ou .html autonome">Importer</button>
+        <button type="button" id="btn-export-md" class="studio-btn" title="Télécharger en Markdown (.md)">.md</button>
+        <button type="button" id="btn-export-svg" class="studio-btn" title="Télécharger en SVG (.svg)">.svg</button>
+        <button type="button" id="btn-export-html" class="studio-btn studio-btn-primary" title="Générer un fichier HTML autonome lisible hors-ligne avec recherche">
+          Exporter HTML autonome
+        </button>
+        <button type="button" id="btn-help" class="studio-btn" title="Aide syntaxe Markmap & raccourcis">?</button>
+      </div>
+    </header>
+
+    <main id="studio-workspace" class="studio-workspace" data-mode="split">
+      <section id="editor-pane" class="studio-editor-pane" aria-label="Éditeur Markdown Markmap">
+        <div class="editor-subheader">
+          <span>Source Markdown (compatible Markmap)</span>
+          <div class="editor-subheader-actions">
+            <button type="button" id="btn-undo" class="editor-mini-btn" title="Annuler (Ctrl/Cmd+Z)">↶ Annuler</button>
+            <button type="button" id="btn-redo" class="editor-mini-btn" title="Rétablir (Ctrl/Cmd+Shift+Z)">↷ Rétablir</button>
+            <button type="button" id="btn-outdent" class="editor-mini-btn" title="Désindenter (Shift+Tab)">←</button>
+            <button type="button" id="btn-indent" class="editor-mini-btn" title="Indenter (Tab)">→</button>
+          </div>
+        </div>
+        <textarea id="markdown-editor" class="editor-textarea" spellcheck="false" aria-label="Code Markdown de la carte mentale"></textarea>
+        <div class="editor-footer">
+          <span id="editor-stats">0 lignes</span>
+          <span>Double-clic sur un nœud pour éditer · Glisser-déposer .md/.html</span>
+        </div>
+      </section>
+
+      <div id="studio-resizer" class="studio-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionner l'éditeur"></div>
+
+      <section id="viewer-mount" class="studio-viewer-pane" aria-label="Carte mentale dynamique"></section>
+    </main>
+  </div>
+
+  <div id="help-modal" class="studio-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="studio-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h2 id="help-title">Syntaxe Markmap & Raccourcis</h2>
+        <button type="button" id="close-help" class="studio-btn">Fermer</button>
+      </div>
+      <p style="font-size:13px;color:var(--text-secondary);margin-top:0;">
+        RechDoc est directement compatible avec vos fichiers <strong>Markmap</strong> existants et génère un fichier <code>.html</code> unique lisible partout sans serveur.
+      </p>
+      <pre>---
+title: Mon Sujet
+markmap:
+  colorFreezeLevel: 2
+  layout: bilateral # ou tree
+---
+# Racine
+## Branche 1 &lt;!-- markmap: fold --&gt;
+- Élément **en gras**, *italique*, \`code\`, #tag
+  - [x] Tâche terminée
+  - [ ] [Lien utile](https://exemple.org)</pre>
+      <table class="studio-modal-table">
+        <thead>
+          <tr><th>Contexte</th><th>Raccourci</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Global</td><td><code>Ctrl/Cmd + F</code> ou <code>/</code></td><td>Rechercher dans toute la carte</td></tr>
+          <tr><td>Recherche</td><td><code>Entrée</code> / <code>Shift + Entrée</code></td><td>Résultat suivant / précédent</td></tr>
+          <tr><td>Carte</td><td><code>Double-clic</code> ou <code>F2</code></td><td>Modifier le texte du nœud</td></tr>
+          <tr><td>Carte</td><td><code>Tab</code> / <code>Entrée</code></td><td>Ajouter un nœud enfant / frère</td></tr>
+          <tr><td>Carte</td><td><code>Espace</code> / <code>Flèches</code></td><td>Replier-déplier / Naviguer</td></tr>
+          <tr><td>Éditeur</td><td><code>Tab</code> / <code>Shift + Tab</code></td><td>Indenter / Désindenter</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="drop-overlay" class="studio-drop-overlay hidden">Déposez un fichier .md ou .html autonome RechDoc</div>
+  <div id="studio-toast" class="studio-toast" role="status" aria-live="polite"></div>
+
+  <script src="src/parser.js"></script>
+  <script src="src/serializer.js"></script>
+  <script src="src/layout.js"></script>
+  <script src="src/search.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/viewer-styles.js"></script>
+  <script src="src/viewer-ui.js"></script>
+  <script src="src/exporter.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
